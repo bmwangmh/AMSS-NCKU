@@ -1,0 +1,18 @@
+[project]
+name = "amss-ncku"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "matplotlib>=3.10.8",
+    "mpi4py>=4.1.1",
+    "numpy>=2.2.6",
+    "opencv-python-headless>=4.11.0.86",
+    "scipy>=1.15.3",
+    "sympy>=1.14.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.9.26,<0.10.0"]
+build-backend = "uv_build"
