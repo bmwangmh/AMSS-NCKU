@@ -48,6 +48,49 @@ import time
 ## Set the output directory according to the input file
 File_directory = os.path.join(input_data.File_directory)   
 
+## If Skip_TwoPuncture_Stage is enabled and using same directory, preserve the critical files
+preserved_puncture_data = None
+preserved_ansorg_data = None
+if (input_data.Initial_Data_Method == "Ansorg-TwoPuncture" and 
+    input_data.Skip_TwoPuncture_Stage == "yes"):
+    
+    if input_data.Previous_Data_Directory is None or input_data.Previous_Data_Directory == input_data.File_directory:
+        # Same directory - need to preserve the files before deletion
+        previous_output = os.path.join(File_directory, "AMSS_NCKU_output")
+        
+        # Preserve puncture_parameters_new.txt
+        search_locations = [
+            os.path.join(previous_output, input_data.Output_directory, "puncture_parameters_new.txt"),
+            os.path.join(previous_output, "puncture_parameters_new.txt")
+        ]
+        
+        for location in search_locations:
+            if os.path.exists(location):
+                # Read file content to memory before deletion
+                try:
+                    with open(location, 'r') as f:
+                        preserved_puncture_data = f.read()
+                    print( " Preserving previous TwoPuncture puncture parameters file for reuse... " )
+                    break
+                except Exception as e:
+                    print( f" Warning: Could not read puncture file: {e} " )
+        
+        # Preserve Ansorg.psid
+        ansorg_locations = [
+            os.path.join(previous_output, input_data.Output_directory, "Ansorg.psid"),
+            os.path.join(previous_output, "Ansorg.psid")
+        ]
+        
+        for location in ansorg_locations:
+            if os.path.exists(location):
+                try:
+                    with open(location, 'rb') as f:  # Binary mode for .psid file
+                        preserved_ansorg_data = f.read()
+                    print( " Preserving previous Ansorg.psid file for reuse... " )
+                    break
+                except Exception as e:
+                    print( f" Warning: Could not read Ansorg.psid file: {e} " )
+
 ## If the specified output directory exists, ask the user whether to continue
 if os.path.exists(File_directory):
     print( " Output dictionary has been existed !!!  "                                                              )
@@ -95,6 +138,26 @@ os.mkdir(binary_results_directory)
 
 figure_directory = os.path.join(File_directory, "figure")
 os.mkdir(figure_directory)
+
+## Restore preserved TwoPuncture data if it was saved
+if preserved_puncture_data:
+    try:
+        with open(os.path.join(output_directory, "puncture_parameters_new.txt"), 'w') as f:
+            f.write(preserved_puncture_data)
+        print( " Restored preserved TwoPuncture puncture parameters file. " )
+    except Exception as e:
+        print( f" Warning: Could not restore puncture file: {e} " )
+
+if preserved_ansorg_data:
+    try:
+        with open(os.path.join(output_directory, "Ansorg.psid"), 'wb') as f:  # Binary mode
+            f.write(preserved_ansorg_data)
+        print( " Restored preserved Ansorg.psid file. " )
+    except Exception as e:
+        print( f" Warning: Could not restore Ansorg.psid file: {e} " )
+
+if preserved_puncture_data or preserved_ansorg_data:
+    print(                                                            )
 
 print( " Output directory has been generated "     )
 print(                                            )
@@ -284,56 +347,135 @@ if (input_data.Initial_Data_Method == "Ansorg-TwoPuncture" ):
 
 ##################################################################
 
-## If the initial-data method is TwoPuncture, generate the TwoPuncture input files
+## If the initial-data method is TwoPuncture, generate the TwoPuncture input files and run TwoPuncture
+
+start_time = time.time()  # Record start time
 
 if (input_data.Initial_Data_Method == "Ansorg-TwoPuncture" ):
 
-    print(                                                  )
-    print( " Initial data is chosen as Ansorg-TwoPuncture" )
-    print(                                                 )
+    ## Check if user wants to skip TwoPuncture stage and reuse previous data
+    skip_twopuncture = input_data.Skip_TwoPuncture_Stage == "yes"
     
-    print(                                                                                                         )
-    print( " Automatically generating the input parfile for the TwoPunctureABE executable " )
-    print(                                                                                                         ) 
+    if skip_twopuncture:
+        # Determine the source directory for previous data
+        if input_data.Previous_Data_Directory is not None:
+            previous_dir = input_data.Previous_Data_Directory
+        else:
+            # Default to current File_directory if not specified
+            previous_dir = input_data.File_directory
+        
+        # Check if previous TwoPuncture output files exist
+        previous_output = os.path.join(previous_dir, "AMSS_NCKU_output")
+        twopuncture_output = os.path.join(previous_output, input_data.Output_directory)
+        
+        # Critical files required from TwoPuncture run for next stage
+        # Try multiple locations: subdirectory first, then parent directory
+        critical_file = None
+        ansorg_file = None
+        
+        search_locations = [
+            os.path.join(twopuncture_output, "puncture_parameters_new.txt"),  # In Output_directory subdirectory
+            os.path.join(previous_output, "puncture_parameters_new.txt")       # In AMSS_NCKU_output directory
+        ]
+        
+        for location in search_locations:
+            if os.path.exists(location):
+                critical_file = location
+                break
+        
+        # Also check for Ansorg.psid
+        ansorg_locations = [
+            os.path.join(twopuncture_output, "Ansorg.psid"),
+            os.path.join(previous_output, "Ansorg.psid")
+        ]
+        
+        for location in ansorg_locations:
+            if os.path.exists(location):
+                ansorg_file = location
+                break
+        
+        if critical_file:
+            print(                                                                                  )
+            print( " Skipping TwoPuncture preprocessing stage "                                    )
+            print( f" Reusing initial data from: {previous_dir} "                                  )
+            print(                                                                                 )
+            
+            # Copy puncture parameters file to current output directory (if not already there)
+            dst_file = os.path.join(output_directory, "puncture_parameters_new.txt")
+            if os.path.abspath(critical_file) != os.path.abspath(dst_file):
+                print( " Copying previous TwoPuncture puncture parameters file... "                    )
+                shutil.copy2(critical_file, dst_file)
+                print( " Previous TwoPuncture puncture parameters file copied successfully. "         )
+            else:
+                print( " Previous TwoPuncture puncture parameters file already in place. "            )
+            
+            # Copy Ansorg.psid file if found
+            if ansorg_file:
+                dst_ansorg = os.path.join(output_directory, "Ansorg.psid")
+                if os.path.abspath(ansorg_file) != os.path.abspath(dst_ansorg):
+                    print( " Copying previous Ansorg.psid file... "                                      )
+                    shutil.copy2(ansorg_file, dst_ansorg)
+                    print( " Previous Ansorg.psid file copied successfully. "                           )
+                else:
+                    print( " Previous Ansorg.psid file already in place. "                              )
+            
+            print(                                                                                 )
+            
+        else:
+            print(                                                                                  )
+            print( " WARNING: Skip_TwoPuncture_Stage is set to 'yes' but previous data not found! " )
+            print( f" Searched in: {twopuncture_output} and {previous_output} "                   )
+            print( " Falling back to running TwoPuncture to generate new initial data. "           )
+            print(                                                                                 )
+            skip_twopuncture = False
     
-    import generate_TwoPuncture_input
-    
-    generate_TwoPuncture_input.generate_AMSSNCKU_TwoPuncture_input()
-    
-    print(                                                                                              )
-    print( " The input parfile for the TwoPunctureABE executable has been generated. " )
-    print(                                                                                              )
-    
-    ## Generated AMSS-NCKU TwoPuncture input filename
-    AMSS_NCKU_TwoPuncture_inputfile      = 'AMSS-NCKU-TwoPuncture.input'
-    AMSS_NCKU_TwoPuncture_inputfile_path = os.path.join( File_directory, AMSS_NCKU_TwoPuncture_inputfile )
- 
-    ## Copy and rename the file
-    shutil.copy2( AMSS_NCKU_TwoPuncture_inputfile_path, os.path.join(output_directory, 'TwoPunctureinput.par') )
-    
-    ###########################
+    if not skip_twopuncture:
+        # Run TwoPuncture preprocessing
+        
+        print(                                                  )
+        print( " Initial data is chosen as Ansorg-TwoPuncture" )
+        print(                                                 )
+        
+        print(                                                                                                         )
+        print( " Automatically generating the input parfile for the TwoPunctureABE executable " )
+        print(                                                                                                         ) 
+        
+        import generate_TwoPuncture_input
+        
+        generate_TwoPuncture_input.generate_AMSSNCKU_TwoPuncture_input()
+        
+        print(                                                                                              )
+        print( " The input parfile for the TwoPunctureABE executable has been generated. " )
+        print(                                                                                              )
+        
+        ## Generated AMSS-NCKU TwoPuncture input filename
+        AMSS_NCKU_TwoPuncture_inputfile      = 'AMSS-NCKU-TwoPuncture.input'
+        AMSS_NCKU_TwoPuncture_inputfile_path = os.path.join( File_directory, AMSS_NCKU_TwoPuncture_inputfile )
+     
+        ## Copy and rename the file
+        shutil.copy2( AMSS_NCKU_TwoPuncture_inputfile_path, os.path.join(output_directory, 'TwoPunctureinput.par') )
+        
+        ###########################
 
-    ## Run TwoPuncture to generate initial-data files
-    
-    start_time = time.time()  # Record start time
+        ## Run TwoPuncture to generate initial-data files
+        
+        print()
+        ## print( " Ready to launch the AMSS-NCKU TwoPuncture executable; press Enter to continue. " )
+        ## inputvalue = input()                    
+        print()
+        
+        ## Change to the output (run) directory
+        os.chdir(output_directory)
 
-    print()
-    ## print( " Ready to launch the AMSS-NCKU TwoPuncture executable; press Enter to continue. " )
-    ## inputvalue = input()                    
-    print()
-    
-    ## Change to the output (run) directory
-    os.chdir(output_directory)
-
-    ## Run the TwoPuncture executable
-    makefile_and_run.run_TwoPunctureABE()
-    
-    ###########################
-    
-    ## Change current working directory back up two levels
-    os.chdir('..')
-    os.chdir('..')
-    
+        ## Run the TwoPuncture executable
+        makefile_and_run.run_TwoPunctureABE()
+        
+        ###########################
+        
+        ## Change current working directory back up two levels
+        os.chdir('..')
+        os.chdir('..')
+        
 ##################################################################
     
 ## Update puncture data based on TwoPuncture run results

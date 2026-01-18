@@ -16,7 +16,7 @@ import numpy
 File_directory   = "GW150914"                    ## output file directory
 Output_directory = "binary_output"               ## binary data file directory
                                                  ## The file directory name should not be too long
-MPI_processes    = 64                             ## number of mpi processes used in the simulation
+MPI_processes    = 32                           ## number of mpi processes used in the simulation
 
 GPU_Calculation  = "no"                          ## Use GPU or not 
                                                  ## (prefer "no" in the current version, because the GPU part may have bugs when integrated in this Python interface)
@@ -35,7 +35,15 @@ Equation_Class           = "BSSN"                  ## Evolution Equation: choose
                                                    ## If "BSSN-EScalar" is chosen, it is necessary to set other parameters below
 Initial_Data_Method      = "Ansorg-TwoPuncture"    ## initial data method: choose "Ansorg-TwoPuncture", "Lousto-Analytical", "Cao-Analytical", "KerrSchild-Analytical"
 Time_Evolution_Method    = "runge-kutta-45"        ## time evolution method: choose "runge-kutta-45"
-Finite_Diffenence_Method = "4th-order"             ## finite-difference method: choose "2nd-order", "4th-order", "6th-order", "8th-order"
+Finite_Diffenence_Method = "6th-order"             ## finite-difference method: choose "2nd-order", "4th-order", "6th-order", "8th-order"
+
+## Option to skip TwoPuncture preprocessing stage and reuse previous initial data
+Skip_TwoPuncture_Stage   = "yes"                    ## skip TwoPuncture stage: choose "yes" or "no"
+                                                   ## If "yes", the script will reuse existing TwoPuncture output files
+                                                   ## If "no", the script will always run TwoPuncture to generate fresh initial data
+Previous_Data_Directory  =  "GW150914"                   ## Path to previous run directory containing TwoPuncture output
+                                                   ## Example: "GW150914" or "/full/path/to/GW150914"
+                                                   ## Only used when Skip_TwoPuncture_Stage = "yes"
 
 #################################################
 
@@ -45,13 +53,13 @@ Finite_Diffenence_Method = "4th-order"             ## finite-difference method: 
 ## Setting the time evolutionary information
 
 Start_Evolution_Time     = 0.0                    ## start evolution time t0
-Final_Evolution_Time     = 1000.0                 ## final evolution time t1
+Final_Evolution_Time     = 10.0                 ## final evolution time t1
 Check_Time               = 100.0
-Dump_Time                = 100.0                  ## time inteval dT for dumping binary data
-D2_Dump_Time             = 100.0                  ## dump the ascii data for 2d surface after dT'
+Dump_Time                = 50.0                  ## time inteval dT for dumping binary data
+D2_Dump_Time             = 50.0                  ## dump the ascii data for 2d surface after dT'
 Analysis_Time            = 0.1                    ## dump the puncture position and GW psi4 after dT"
 Evolution_Step_Number    = 10000000               ## stop the calculation after the maximal step number
-Courant_Factor           = 0.5                    ## Courant Factor
+Courant_Factor           = 0.4                    ## Courant Factor
 Dissipation              = 0.15                   ## Kreiss-Oliger Dissipation Strength
 
 #################################################

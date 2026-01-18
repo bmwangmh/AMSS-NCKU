@@ -90,7 +90,7 @@ def makefile_TwoPunctureABE():
     
 ##################################################################
 
-
+import os
 
 ##################################################################
 
@@ -105,11 +105,19 @@ def run_ABE():
     ## Define the command to run; cast other values to strings as needed
     
     if (input_data.GPU_Calculation == "no"):
-        mpi_command         = "mpirun -np " + str(input_data.MPI_processes) + " ./ABE"
+        mpi_command         = f"map --profile --mpi=openmpi " + "mpirun -np " + str(input_data.MPI_processes) + " ./ABE"
         mpi_command_outfile = "ABE_out.log"
     elif (input_data.GPU_Calculation == "yes"):
         mpi_command         = "mpirun -np " + str(input_data.MPI_processes) + " ./ABEGPU"
         mpi_command_outfile = "ABEGPU_out.log"
+    # if (input_data.GPU_Calculation == "no"):
+    #     abe_abs_path = os.path.abspath("./ABE")
+    #     mpi_command         = "srun --mpi=pmi2 -n " + str(input_data.MPI_processes) + " {abe_exec}".format(abe_exec=abe_abs_path)
+    #     mpi_command_outfile = "ABE_out.log"
+    # elif (input_data.GPU_Calculation == "yes"):
+    #     abegpu_abs_path = os.path.abspath("./ABEGPU")
+    #     mpi_command         = "srun --mpi=pmi2 -n " + str(input_data.MPI_processes) + " {abegpu_exec}".format(abegpu_exec=abegpu_abs_path)
+    #     mpi_command_outfile = "ABEGPU_out.log"
  
     ## Execute the MPI command and stream output
     mpi_process = subprocess.Popen(mpi_command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
